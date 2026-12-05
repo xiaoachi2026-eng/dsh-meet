@@ -16,3 +16,7 @@ build.secrets.properties
 .vscode/
 .DS_Store
 Thumbs.db
+
+# 示例服务端的运行产物（收到的画面）
+frames/
+server-example/frames/

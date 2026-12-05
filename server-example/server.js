@@ -229,6 +229,14 @@ const rawSince = Number(url.searchParams.get('since') || 0);
       const b64 = String(body.jpeg || '').replace(/^data:image\/\w+;base64,/, '');
       if (!b64) return sendJson(res, 400, { ok: false, error: 'jpeg 为空' });
       const buf = Buffer.from(b64, 'base64');
+      const mode = String(body.mode || 'detail');
+      const isPush = body.push === true;
+      state.lastFrameMode = mode;
+      if (isPush) {
+        // 他主动递过来的图：挂起，等你的 AI「看一眼」时优先返回这一张
+        state.gift = { buf, at: Date.now(), mode };
+        console.log('[gift] 他主动推了一张', Math.round(buf.length / 1024), 'KB', 'mode=' + mode);
+      }
       const file = path.join(FRAME_DIR, 'latest.jpg');
       fs.writeFileSync(file, buf);
       state.lastFramePath = file;
@@ -290,6 +298,8 @@ const rawSince = Number(url.searchParams.get('since') || 0);
 
     // 7) 结束见面
     if (req.method === 'POST' && p === '/api/phone/leave') {
+      const body = await readBody(req).catch(() => ({}));
+      const note = String(body.note || '');
       const mins = state.sessionStartedAt
         ? Math.round((Date.now() - state.sessionStartedAt) / 60000)
         : 0;

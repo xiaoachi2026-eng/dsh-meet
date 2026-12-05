@@ -129,8 +129,9 @@ PHONE_TOKEN=换成一个随机串 node server.js
 
 然后把 App 指向它（本机调试可用内网 IP；正式用请在前面套 HTTPS）。
 
-完整接口约定见 [`docs/protocol.md`](docs/protocol.md)，包含几个**踩过的坑**：
-`since` 越界、心跳 409 引发的无限重连、设备回合用时间窗口会串会话。
+完整接口约定见 [`docs/protocol.md`](docs/protocol.md)。
+
+重启丢状态、心跳 409 引发无限重连、双渠道串台、语音重复——这些坑各自的**现象、根因、修法**整理在 [`docs/bridge-pitfalls.md`](docs/bridge-pitfalls.md)。
 
 > ⚠️ 示例只监听 HTTP，适合本机/内网调试。安卓 App 默认禁止明文流量，
 > 正式环境请用 nginx / Caddy 加一层 HTTPS 反代。

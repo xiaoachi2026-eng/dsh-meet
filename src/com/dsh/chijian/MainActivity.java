@@ -2158,7 +2158,7 @@ public class MainActivity extends Activity {
         slp.topMargin = dp(S1);
         col.addView(sub, slp);
 
-        // 用户流程的最后一步：关掉 App 回 QQ 继续聊 —— 这句得写在结束页上，不然人会愣在那儿
+        // 用户流程的最后一步：关掉 App 回聊天软件继续聊 —— 这句得写在结束页上，不然人会愣在那儿
         TextView back = UiKit.text(this, "回到聊天，她还记得刚才看到的东西", T_CAPTION, C_DIM, false);
         back.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams blp2 = new LinearLayout.LayoutParams(
@@ -2166,7 +2166,7 @@ public class MainActivity extends Activity {
         blp2.topMargin = dp(8);
         col.addView(back, blp2);
 
-        // 桥已经改了：结束见面会撤掉设备回合，她的回复回到 QQ。
+        // 结束见面会撤掉设备回合，她的回复回到原来的聊天渠道。
         // 不写这句，人会留在结束页等她说"再见"，等不到。
         TextView bye = UiKit.text(this, "她要是跟你道别，会在聊天里说", T_CAPTION, C_DIM, false);
         bye.setGravity(Gravity.CENTER);
@@ -4559,7 +4559,7 @@ public class MainActivity extends Activity {
                 startMotionCapture(mode);   // motion / auto / 空：先抓一段再说
             }
         } else if ("her_tts".equals(type)) {
-            // 她的语音：fromVoice=true 是她本人在 QQ 发的语音条（真声），
+            // 她的语音：fromVoice=true 是她本人在聊天软件里发的语音条（真声），
             // 没有这个字段是桥合成的。两种都当同一件事处理，只是日志里分开记。
             //
             // 新桥在这条事件里带 text（这句话本身）：文字和语音条画进**同一条气泡**，

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">迟见</string>
+    <string name="connecting">正在连接…</string>
+    <string name="connected">已连接</string>
+    <string name="disconnected">连接断开</string>
+    <string name="waiting">她在看…</string>
+    <string name="paused">画面已暂停</string>
+    <string name="hint_input">跟她说点什么…</string>
+</resources>

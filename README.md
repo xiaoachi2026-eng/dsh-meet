@@ -1,5 +1,11 @@
 # dsh-meet（迟见 / 见面窗口）
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Platform](https://img.shields.io/badge/Android-API%2024%2B-lightgrey)
+![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
+![Size](https://img.shields.io/badge/APK-239%20KB-green)
+![Protocol](https://img.shields.io/badge/protocol-v1.0-blue)
+
 > 专为 DSH 养鱼场景设计的**非常驻、轻量级「见面窗口」**——
 > 出门在外随手打开，让你的 AI 伙伴按需看一眼你眼前的画面，双向语音与文字交流；
 > 关掉即走，这次见面会沉淀进**她原本就有的记忆**里。
@@ -235,6 +241,14 @@ token 和流量都花在「看一眼」上，而不是「一直看着」上。
 ### 其他
 
 如果同生态里还有别的「让 AI 看见你」的尝试，欢迎提 issue 加进这一节。
+
+## 文档
+
+| 文档 | 内容 |
+|---|---|
+| **README.md** | 这是什么、为什么做、怎么跑起来（你正在看） |
+| [docs/protocol.md](docs/protocol.md) | 接口规范 v1.0：八个端点、事件模型、设备回合、上线检查清单 |
+| [docs/bridge-pitfalls.md](docs/bridge-pitfalls.md) | 五个故障复盘（现象 / 根因 / 修法 / 验证）+ 八步自检 |
 
 ## 已知边界
 

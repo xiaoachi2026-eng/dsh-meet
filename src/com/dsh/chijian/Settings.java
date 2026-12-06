@@ -18,6 +18,7 @@ public final class Settings {
     private static final String K_SPEAKER = "speaker";
     /** 当前会话 id（join 返回的 meet_<时间戳>_<随机>）。落盘是为了冷启动/重连还能认。 */
     private static final String K_SESSION = "session";
+    private static final String K_DEVICE = "device_id";
     /** 聊天面板上次停在哪一档（0 收起 / 1 小 / 2 大）。退出再进要恢复，见 MainActivity。 */
     private static final String K_PANEL_TIER = "panel_tier";
 
@@ -146,6 +147,26 @@ public final class Settings {
     /** 结束见面（leave 之后）：旧会话已经作废，不要再用它去带请求头。 */
     public static void clearSession() {
         setSession("");
+    }
+
+    /**
+     * 本机设备标识（装一次生成一次，重装会变）。
+     *
+     * <p>用途：桥接用它把 token 绑到第一台连上来的设备。这样 APK 里带 token 也没关系——
+     * 别人（或扫描器）拿到同一个 token 装起来，设备标识不一样，join 会被拒，
+     * 既连不上也不会把正在用的那台踢掉。
+     */
+    public static String deviceId() {
+        if (sp == null) {
+            return "";
+        }
+        String v = sp.getString(K_DEVICE, "");
+        if (v != null && v.length() >= 16) {
+            return v;
+        }
+        String id = java.util.UUID.randomUUID().toString().replace("-", "");
+        sp.edit().putString(K_DEVICE, id).apply();
+        return id;
     }
 
     /**

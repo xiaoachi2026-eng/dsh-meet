@@ -401,6 +401,11 @@ public class NetClient {
         c.setUseCaches(false);
         c.setInstanceFollowRedirects(false);
         c.setRequestProperty("x-phone-token", token());
+        // 设备标识：桥接靠它把 token 绑到第一台设备上（包里带 token 也不会被扫描器顶掉）
+        String dev = Settings.deviceId();
+        if (dev != null && dev.length() > 0) {
+            c.setRequestProperty("x-phone-device", dev);
+        }
         if (withSession) {
             String sid = Settings.session();
             if (sid != null && sid.length() > 0) {

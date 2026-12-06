@@ -54,9 +54,13 @@ final class PreviewFrames implements CameraController.YTap {
     private static final long MOTION_INTERVAL_MS = 120;
 
     private volatile boolean motionOn;
+    private volatile boolean rollingOn;
     private MotionSink motionSink;
+    /** 最近 6 秒的缓冲（只在见面页挂着时收帧）。 */
+    private RollingFrames rolling;
 
     private long lastMotionAt;
+    private long lastRollAt;
 
     /** 宫格小图缓冲：固定 160×120，只分配一次。 */
     private final byte[] motionBuf = new byte[MOTION_W * MOTION_H];
@@ -78,6 +82,22 @@ final class PreviewFrames implements CameraController.YTap {
         this.motionSink = s;
     }
 
+    /** 6 秒缓冲：只在见面页挂着时开着；她要看"刚才那一下"时先把这些帧喂进拼图。 */
+    void setRolling(RollingFrames rf) {
+        this.rolling = rf;
+    }
+
+    void setRollingOn(boolean on) {
+        rollingOn = on;
+        if (!on) {
+            lastRollAt = 0;
+            RollingFrames rf = rolling;
+            if (rf != null) {
+                rf.clear();
+            }
+        }
+    }
+
     void setMotionOn(boolean on) {
         motionOn = on;
         if (on) {
@@ -95,13 +115,23 @@ final class PreviewFrames implements CameraController.YTap {
             return;
         }
         MotionSink ms = motionSink;
-        if (!motionOn || ms == null) {
-            return;   // 没在采集：一帧都不处理，只留一次 JNI
+        RollingFrames rf = rolling;
+        boolean mOn = motionOn && ms != null;
+        boolean rOn = rollingOn && rf != null;
+        if (!mOn && !rOn) {
+            return;   // 既不采集也不留缓冲：一帧都不处理，只留一次 JNI
         }
-        if (tsMs - lastMotionAt < MOTION_INTERVAL_MS) {
-            return;   // 抽帧节流：30fps 的流只取 8fps
+        boolean motionDue = mOn && tsMs - lastMotionAt >= MOTION_INTERVAL_MS;
+        boolean rollDue = rOn && tsMs - lastRollAt >= RollingFrames.STEP_MS;
+        if (!motionDue && !rollDue) {
+            return;   // 抽帧节流：30fps 的流，采集取 8fps、缓冲取 2fps
         }
-        lastMotionAt = tsMs;
+        if (motionDue) {
+            lastMotionAt = tsMs;
+        }
+        if (rollDue) {
+            lastRollAt = tsMs;
+        }
 
         int st = pickStride(y, width, height);
         if (st < 0) {
@@ -111,22 +141,35 @@ final class PreviewFrames implements CameraController.YTap {
         }
         if (!rotLogged) {
             rotLogged = true;
-            // 方向问题的第一手证据：这次采集按多少度转的、源帧多大
-            MeetLog.i("frame", "宫格取帧 rot=" + rotationDeg + " 源 " + width + "x" + height);
+            // 方向问题的第一手证据：这次取帧按多少度转的、源帧多大（采集与缓冲共用）
+            MeetLog.i("frame", "取帧 rot=" + rotationDeg + " 源 " + width + "x" + height);
         }
 
         if (!sampleMotion(y, st, width, height, rotationDeg)) {
             MeetLog.i("frame", "宫格抽样越界，停掉取帧");
             return;
         }
-        motionFrames++;
+        if (motionDue) {
+            motionFrames++;
+        }
         byte[] big = null;
-        if (motionFrames % MOTION_BIG_EVERY == 0
+        if (motionDue && motionFrames % MOTION_BIG_EVERY == 0
                 && sampleMotionBig(y, st, width, height, rotationDeg)) {
             big = motionBigBuf;
         }
-        ms.onMotion(motionBuf, MOTION_W, MOTION_H,
-                big, big == null ? 0 : MOTION_BIG_W, big == null ? 0 : MOTION_BIG_H, tsMs);
+        if (rollDue) {
+            // 缓冲也要大图；采集这帧没取就补取一次，别让 6 秒里有帧没图。
+            if (big == null && sampleMotionBig(y, st, width, height, rotationDeg)) {
+                big = motionBigBuf;
+            }
+            if (big != null) {
+                rf.push(motionBuf, big, tsMs);
+            }
+        }
+        if (motionDue) {
+            ms.onMotion(motionBuf, MOTION_W, MOTION_H,
+                    big, big == null ? 0 : MOTION_BIG_W, big == null ? 0 : MOTION_BIG_H, tsMs);
+        }
     }
 
     // ------------------------------------------------------------ 抽样

@@ -616,6 +616,7 @@ public class MainActivity extends Activity {
             if (camera != null && !Config.DEMO_MODE) {
                 camera.ensureOpen();
             }
+            startRolling();   // 回前台：重新开始留最近 6 秒
             refreshCameraChrome();
             startLoop();
             pingNow();   // 心跳立刻报一次 active
@@ -640,6 +641,7 @@ public class MainActivity extends Activity {
             ui.removeCallbacks(ticker);
             stopLoop();
             stopMotionCapture();
+            stopRolling();   // 切后台就不留那 6 秒（她定的边界）
             if (camera != null) {
                 camera.release();
             }
@@ -652,6 +654,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         ui.removeCallbacksAndMessages(null);   // 心跳 / 重连重试 / 计时器一起清掉
         stopMotionCapture();
+        stopRolling();
         // 「关掉 App」的最后一条保证：如果见面还没结束就被系统销毁（从最近任务划掉、
         // 系统回收），endMeet 那条路没走过，这里补发一次 leave —— 她那边才会收到
         // 「（见面）关了」，而不是等 3 分钟的心跳超时判"没声了"。
@@ -1337,8 +1340,11 @@ public class MainActivity extends Activity {
     // 滑动消息时掉帧。现在这条旁路只剩一个用途 —— 她在看"动的东西"时给
     // SheetGrabber 供帧，采集结束就立刻把相机回调摘掉（见 syncFrameTap）。
 
-    /** 预览帧旁路：只在九宫格采集期间挂着。 */
+    /** 预览帧旁路：九宫格采集期间挂着；见面页挂着时也用它留最近 6 秒。 */
     private PreviewFrames frames;
+    /** 最近 6 秒的预览缓冲（她要看「刚才那一下」时先喂给拼图）。 */
+    private RollingFrames rolling;
+    private boolean rollingOn;
 
     private void initFrameTap() {
         if (frames != null) {
@@ -1347,12 +1353,52 @@ public class MainActivity extends Activity {
         frames = new PreviewFrames();
     }
 
+    /**
+     * 开启 6 秒缓冲：只在见面页、相机在预览时收帧。
+     *
+     * <p>她 2026-12-05 定的边界：这个缓冲只在 App 挂着时留，切后台 / 结束见面立刻清空。
+     */
+    private void startRolling() {
+        if (Config.DEMO_MODE || state != STATE_MEET) {
+            return;
+        }
+        initFrameTap();
+        if (rolling == null) {
+            rolling = new RollingFrames();
+        }
+        if (frames != null) {
+            frames.setRolling(rolling);
+        }
+        rollingOn = true;
+        if (frames != null) {
+            frames.setRollingOn(true);
+        }
+        syncFrameTap();
+        MeetLog.i("roll", "6 秒缓冲 开");
+    }
+
+    /** 关缓冲并清内存（切后台、结束见面都要走这里）。 */
+    private void stopRolling() {
+        if (!rollingOn && rolling == null) {
+            return;
+        }
+        rollingOn = false;
+        if (frames != null) {
+            frames.setRollingOn(false);
+        }
+        if (rolling != null) {
+            rolling.clear();
+        }
+        syncFrameTap();
+        MeetLog.i("roll", "6 秒缓冲 关（已清空）");
+    }
+
     /** 谁需要预览帧就挂上，都不需要就摘掉 —— 相机回调不是免费的。 */
     private void syncFrameTap() {
         if (camera == null) {
             return;
         }
-        camera.setYTap(motionOn ? frames : null);
+        camera.setYTap((motionOn || rollingOn) ? frames : null);
     }
 
 
@@ -2149,8 +2195,8 @@ public class MainActivity extends Activity {
 
         // 三行小字，顺序固定（少一行人就不知道下一步做什么）：
         //   1. 这次见面已经记进她的记忆
-        //   2. 回到聊天，她还记得刚才看到的东西
-        //   3. 她要是跟你道别，会在聊天里说
+        //   2. 回到 QQ，她还记得刚才看到的东西
+        //   3. 她要是跟你道别，会在 QQ 里说
         TextView sub = UiKit.text(this, "这次见面已经记进她的记忆", T_BODY, C_DIM, false);
         sub.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
@@ -2158,17 +2204,17 @@ public class MainActivity extends Activity {
         slp.topMargin = dp(S1);
         col.addView(sub, slp);
 
-        // 用户流程的最后一步：关掉 App 回聊天软件继续聊 —— 这句得写在结束页上，不然人会愣在那儿
-        TextView back = UiKit.text(this, "回到聊天，她还记得刚才看到的东西", T_CAPTION, C_DIM, false);
+        // 用户流程的最后一步：关掉 App 回 QQ 继续聊 —— 这句得写在结束页上，不然人会愣在那儿
+        TextView back = UiKit.text(this, "回到 QQ，她还记得刚才看到的东西", T_CAPTION, C_DIM, false);
         back.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams blp2 = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         blp2.topMargin = dp(8);
         col.addView(back, blp2);
 
-        // 结束见面会撤掉设备回合，她的回复回到原来的聊天渠道。
+        // 桥已经改了：结束见面会撤掉设备回合，她的回复回到 QQ。
         // 不写这句，人会留在结束页等她说"再见"，等不到。
-        TextView bye = UiKit.text(this, "她要是跟你道别，会在聊天里说", T_CAPTION, C_DIM, false);
+        TextView bye = UiKit.text(this, "她要是跟你道别，会在 QQ 里说", T_CAPTION, C_DIM, false);
         bye.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams bylp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -2930,6 +2976,7 @@ public class MainActivity extends Activity {
         resetPush();
         // 聊天层高度一直是同一个数，但上限要按"这次的可用高度"重算一次
         setPanelHeight(panelH);
+        startRolling();   // 见面开始就把最近 6 秒留起来，她要"刚才那一下"时才抓得到
     }
 
     private void onJoinFailed() {
@@ -2974,6 +3021,7 @@ public class MainActivity extends Activity {
         setPanelHeight(panelH);
         setDot(C_ERR);
         renderStatus();
+        startRolling();
     }
 
     /**
@@ -4340,6 +4388,29 @@ public class MainActivity extends Activity {
                 finishMotion(list, layout);   // 这个回调在相机线程
             }
         });
+
+        // 先把"刚才那 6 秒"喂进去：她要的往往是刚发生的事，
+        // 从收到请求才开始抓，抓到的全是之后的反应。
+        seedFromRolling();
+    }
+
+    /** 把环形缓冲里的帧按时间顺序喂给拼图器（相机线程/UI 线程都安全：feed 内部有锁）。 */
+    private void seedFromRolling() {
+        RollingFrames rf = rolling;
+        SheetGrabber g = sheet;
+        if (rf == null || g == null || !rollingOn) {
+            return;
+        }
+        java.util.List<RollingFrames.Frame> pre = rf.snapshot();
+        if (pre.size() < 2) {
+            return;
+        }
+        long spanMs = pre.get(pre.size() - 1).ts - pre.get(0).ts;
+        for (int i = 0; i < pre.size(); i++) {
+            RollingFrames.Frame f = pre.get(i);
+            g.feed(f.small, f.big, f.ts);
+        }
+        MeetLog.i("roll", "预卷 " + pre.size() + " 帧 / " + spanMs + "ms 喂进拼图");
     }
 
     /** 采集结束（相机线程）→ 回 UI 线程收尾。 */
@@ -4486,6 +4557,7 @@ public class MainActivity extends Activity {
         stopHeartbeat();
         stopLoop();
         stopMotionCapture();
+        stopRolling();   // 结束见面：那 6 秒一起清掉，不留痕迹
         resetPush();
         // 录音 / 播放 / 通话通道一并收掉：结束见面后不能还占着音频通道
         teardownAudio();
@@ -4559,7 +4631,7 @@ public class MainActivity extends Activity {
                 startMotionCapture(mode);   // motion / auto / 空：先抓一段再说
             }
         } else if ("her_tts".equals(type)) {
-            // 她的语音：fromVoice=true 是她本人在聊天软件里发的语音条（真声），
+            // 她的语音：fromVoice=true 是她本人在 QQ 发的语音条（真声），
             // 没有这个字段是桥合成的。两种都当同一件事处理，只是日志里分开记。
             //
             // 新桥在这条事件里带 text（这句话本身）：文字和语音条画进**同一条气泡**，

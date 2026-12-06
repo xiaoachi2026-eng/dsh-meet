@@ -1,4 +1,4 @@
-﻿# build.ps1 —— 无 Gradle 构建 APK（Windows）
+# build.ps1 —— 无 Gradle 构建 APK（Windows）
 # 用法:  powershell -ExecutionPolicy Bypass -File build.ps1
 # 前置:  JDK17 在 PATH；设置 ANDROID_SDK 指向含 platforms/build-tools 的 SDK
 param(
@@ -8,8 +8,8 @@ param(
 
 $ErrorActionPreference = 'Continue'  # 原生工具往 stderr 写警告，Stop 会误判为失败
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
-if (-not $Sdk) { $Sdk = 'E:\ruanjian\android-sdk' }
-if (-not (Test-Path $Sdk)) { throw "找不到 Android SDK: $Sdk" }
+if (-not $Sdk) { $Sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
+if (-not (Test-Path $Sdk)) { throw "找不到 Android SDK：请把 ANDROID_SDK 指向含 platforms/ 和 build-tools/ 的目录（当前: $Sdk）" }
 
 # 自动找 android.jar / build-tools
 $androidJar = (Get-ChildItem $Sdk -Recurse -Filter android.jar | Select-Object -First 1).FullName
